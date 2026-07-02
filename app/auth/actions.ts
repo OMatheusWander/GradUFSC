@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 
 export async function signIn(formData: FormData) {
@@ -27,34 +28,44 @@ export async function signIn(formData: FormData) {
 }
 
 export async function signUp(formData: FormData) {
-  const supabase = await createClient();
-
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const fullName = formData.get("fullName") as string;
-  const origin = formData.get("origin") as string;
 
-  const { error } = await supabase.auth.signUp({
+  // Create the user already confirmed via the admin API. This avoids sending a
+  // confirmation email (which is heavily rate-limited on Supabase's default SMTP).
+  const admin = createAdminClient();
+  const { error: createError } = await admin.auth.admin.createUser({
     email,
     password,
-    options: {
-      emailRedirectTo:
-        process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-        `${origin}/auth/callback`,
-      data: {
-        full_name: fullName,
-      },
-    },
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
   });
 
-  if (error) {
-    if (error.message.includes("already registered")) {
+  if (createError) {
+    if (
+      createError.message.toLowerCase().includes("already") ||
+      createError.message.toLowerCase().includes("registered") ||
+      createError.message.toLowerCase().includes("exists")
+    ) {
       return { error: "Este email ja esta cadastrado" };
     }
-    return { error: error.message };
+    return { error: createError.message };
   }
 
-  redirect("/auth/sign-up-success");
+  // Sign the new user in immediately so they land on the dashboard.
+  const supabase = await createClient();
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (signInError) {
+    // Account was created; ask them to log in manually if auto sign-in fails.
+    redirect("/auth/login");
+  }
+
+  redirect("/dashboard");
 }
 
 export async function resetPassword(formData: FormData) {
