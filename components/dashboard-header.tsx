@@ -1,7 +1,5 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, LogOut, User } from "lucide-react";
 import {
@@ -12,21 +10,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { signOut } from "@/app/auth/actions";
 
 interface DashboardHeaderProps {
   user: SupabaseUser;
 }
 
 export function DashboardHeader({ user }: DashboardHeaderProps) {
-  const router = useRouter();
-  const supabase = createClient();
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/");
-    router.refresh();
-  };
-
   const displayName = user.user_metadata?.full_name || user.email?.split("@")[0] || "Usuario";
 
   return (
@@ -59,9 +49,13 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
               <p className="text-xs text-muted-foreground">{user.email}</p>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
-              <LogOut className="mr-2 h-4 w-4" />
-              Sair
+            <DropdownMenuItem asChild className="text-destructive focus:text-destructive cursor-pointer">
+              <form action={signOut}>
+                <button type="submit" className="w-full flex items-center">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sair
+                </button>
+              </form>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

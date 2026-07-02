@@ -1,43 +1,32 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import { useState, useMemo } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { GraduationCap, Loader2, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { resetPassword } from "@/app/auth/actions";
 
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const supabase = useMemo(() => createClient(), []);
+  const [isPending, startTransition] = useTransition();
 
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  const handleSubmit = (formData: FormData) => {
     setError(null);
-
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL
-          ? `${process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL}?next=/auth/update-password`
-          : `${window.location.origin}/auth/callback?next=/auth/update-password`,
-      });
-
-      if (error) {
-        setError(error.message);
+    setEmail(formData.get("email") as string);
+    formData.set("origin", window.location.origin);
+    startTransition(async () => {
+      const result = await resetPassword(formData);
+      if (result?.error) {
+        setError(result.error);
       } else {
         setSuccess(true);
       }
-    } catch {
-      setError("Erro de conexao. Verifique sua internet e tente novamente.");
-    } finally {
-      setLoading(false);
-    }
+    });
   };
 
   if (success) {
@@ -78,7 +67,7 @@ export default function ResetPasswordPage() {
             Digite seu email para receber um link de recuperacao
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleResetPassword}>
+        <form action={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
@@ -89,17 +78,16 @@ export default function ResetPasswordPage() {
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
+                name="email"
                 type="email"
                 placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Enviar Link de Recuperacao
             </Button>
             <Link href="/auth/login" className="w-full">

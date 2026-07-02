@@ -1,57 +1,27 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { GraduationCap, Loader2 } from "lucide-react";
+import { signUp } from "@/app/auth/actions";
 
 export default function SignUpPage() {
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
+  const [isPending, startTransition] = useTransition();
 
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  const handleSubmit = (formData: FormData) => {
     setError(null);
-
-    try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo:
-            process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-            `${window.location.origin}/auth/callback`,
-          data: {
-            full_name: fullName,
-          },
-        },
-      });
-
-      if (error) {
-        if (error.message.includes("already registered")) {
-          setError("Este email ja esta cadastrado");
-        } else {
-          setError(error.message);
-        }
-        setLoading(false);
-      } else {
-        router.push("/auth/sign-up-success");
+    formData.set("origin", window.location.origin);
+    startTransition(async () => {
+      const result = await signUp(formData);
+      if (result?.error) {
+        setError(result.error);
       }
-    } catch {
-      setError("Erro de conexao. Verifique sua internet e tente novamente.");
-      setLoading(false);
-    }
+    });
   };
 
   return (
@@ -66,7 +36,7 @@ export default function SignUpPage() {
             Crie sua conta para acompanhar suas disciplinas
           </CardDescription>
         </CardHeader>
-        <form onSubmit={handleSignUp}>
+        <form action={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
@@ -77,10 +47,9 @@ export default function SignUpPage() {
               <Label htmlFor="fullName">Nome Completo</Label>
               <Input
                 id="fullName"
+                name="fullName"
                 type="text"
                 placeholder="Seu nome completo"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
                 required
               />
             </div>
@@ -88,10 +57,9 @@ export default function SignUpPage() {
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
+                name="email"
                 type="email"
                 placeholder="seu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
@@ -99,18 +67,17 @@ export default function SignUpPage() {
               <Label htmlFor="password">Senha</Label>
               <Input
                 id="password"
+                name="password"
                 type="password"
                 placeholder="********"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
               />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Criar Conta
             </Button>
             <p className="text-sm text-muted-foreground text-center">
